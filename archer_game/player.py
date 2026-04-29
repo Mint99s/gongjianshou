@@ -58,30 +58,35 @@ class Player(pygame.sprite.Sprite):
         pygame.draw.arc(self.image, BROWN, (38, 15, 20, 35), math.radians(45), math.radians(135), 3)
         
     def update(self, platforms):
-        """更新玩家状态"""
+        """更新玩家状态 - 分离水平和垂直移动以提高碰撞检测可靠性"""
         # 重力
         self.velocity_y += GRAVITY
         
-        # 水平移动
-        self.rect.x += self.velocity_x
-        
-        # 垂直移动
-        self.rect.y += self.velocity_y
-        
-        # 平台碰撞
-        self.on_ground = False
-        self.check_platform_collision(platforms)
-        
-        # 边界检查 - 左右边界
+        # 边界检查 - 左右边界（先检查，防止移动后超出边界）
         if self.rect.left < 0:
             self.rect.left = 0
         if self.rect.right > SCREEN_WIDTH:
             self.rect.right = SCREEN_WIDTH
-            
+        
+        # 水平移动
+        self.rect.x += self.velocity_x
+        
+        # 检查水平碰撞
+        self.on_ground = False
+        self.check_horizontal_collision(platforms)
+        
+        # 垂直移动
+        self.rect.y += self.velocity_y
+        
+        # 检查垂直碰撞
+        self.check_vertical_collision(platforms)
+        
         # 边界检查 - 底部边界（掉出地图）
-        if self.rect.top > SCREEN_HEIGHT + 100:
-            # 掉出地图，造成大量伤害或直接死亡
-            self.take_damage(self.max_health)  # 直接死亡
+        if self.rect.top > SCREEN_HEIGHT:
+            # 掉出地图，重置到底层地板位置
+            self.reset_to_safe_position(platforms)
+            # 造成伤害
+            self.take_damage(30)
         
         # 无敌时间更新
         if self.invincible:
@@ -96,27 +101,57 @@ class Player(pygame.sprite.Sprite):
             else:
                 self.charge_level = PLAYER_MAX_CHARGE
                 
-    def check_platform_collision(self, platforms):
-        """检查平台碰撞"""
+    def check_horizontal_collision(self, platforms):
+        """检查水平方向的碰撞"""
         hits = pygame.sprite.spritecollide(self, platforms, False)
         for hit in hits:
-            # 从上方着陆
-            if self.velocity_y > 0 and self.rect.bottom <= hit.rect.top + self.velocity_y:
-                self.rect.bottom = hit.rect.top
-                self.velocity_y = 0
-                self.on_ground = True
-            # 从下方碰撞
-            elif self.velocity_y < 0 and self.rect.top >= hit.rect.bottom + self.velocity_y:
-                self.rect.top = hit.rect.bottom
-                self.velocity_y = 0
-            # 从左侧碰撞
-            elif self.velocity_x > 0 and self.rect.right <= hit.rect.left + self.velocity_x:
-                self.rect.right = hit.rect.left
-                self.velocity_x = 0
-            # 从右侧碰撞
-            elif self.velocity_x < 0 and self.rect.left >= hit.rect.right + self.velocity_x:
-                self.rect.left = hit.rect.right
-                self.velocity_x = 0
+            # 确保玩家在平台的垂直范围内（不是在平台上方或下方）
+            if self.rect.bottom > hit.rect.top and self.rect.top < hit.rect.bottom:
+                if self.velocity_x > 0:
+                    # 向右移动撞到平台左侧
+                    self.rect.right = hit.rect.left
+                    self.velocity_x = 0
+                elif self.velocity_x < 0:
+                    # 向左移动撞到平台右侧
+                    self.rect.left = hit.rect.right
+                    self.velocity_x = 0
+                    
+    def check_vertical_collision(self, platforms):
+        """检查垂直方向的碰撞"""
+        hits = pygame.sprite.spritecollide(self, platforms, False)
+        for hit in hits:
+            # 确保玩家在平台的水平范围内
+            if self.rect.right > hit.rect.left and self.rect.left < hit.rect.right:
+                if self.velocity_y > 0:
+                    # 向下移动落到平台上方
+                    self.rect.bottom = hit.rect.top
+                    self.velocity_y = 0
+                    self.on_ground = True
+                elif self.velocity_y < 0:
+                    # 向上移动撞到平台下方
+                    self.rect.top = hit.rect.bottom
+                    self.velocity_y = 0
+                    
+    def reset_to_safe_position(self, platforms):
+        """重置玩家到安全位置（当掉出地图时）"""
+        # 找到最低的平台（底层地板）
+        lowest_platform = None
+        for platform in platforms:
+            if lowest_platform is None or platform.rect.y > lowest_platform.rect.y:
+                lowest_platform = platform
+        
+        if lowest_platform:
+            # 重置到平台上方中心位置
+            self.rect.centerx = lowest_platform.rect.centerx
+            self.rect.bottom = lowest_platform.rect.top
+            self.velocity_x = 0
+            self.velocity_y = 0
+        else:
+            # 如果没有平台，重置到屏幕中心
+            self.rect.centerx = SCREEN_WIDTH // 2
+            self.rect.bottom = SCREEN_HEIGHT - 50
+            self.velocity_x = 0
+            self.velocity_y = 0
                 
     def jump(self):
         """跳跃"""
