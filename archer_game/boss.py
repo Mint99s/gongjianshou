@@ -111,11 +111,19 @@ class Boss(pygame.sprite.Sprite):
         self.on_ground = False
         self.check_platform_collision(platforms)
         
-        # 边界检查
+        # 边界检查 - 左右边界
         if self.rect.left < 0:
             self.rect.left = 0
         if self.rect.right > SCREEN_WIDTH:
             self.rect.right = SCREEN_WIDTH
+            
+        # 边界检查 - 底部边界（掉出地图）
+        if self.rect.top > SCREEN_HEIGHT + 50:
+            # Boss掉出地图，重置到屏幕上方
+            self.rect.x = SCREEN_WIDTH // 2 - self.rect.width // 2
+            self.rect.y = 0
+            self.velocity_x = 0
+            self.velocity_y = 0
             
         # 动画
         self.animation_timer += 1

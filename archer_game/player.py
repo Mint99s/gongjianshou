@@ -72,11 +72,16 @@ class Player(pygame.sprite.Sprite):
         self.on_ground = False
         self.check_platform_collision(platforms)
         
-        # 边界检查
+        # 边界检查 - 左右边界
         if self.rect.left < 0:
             self.rect.left = 0
         if self.rect.right > SCREEN_WIDTH:
             self.rect.right = SCREEN_WIDTH
+            
+        # 边界检查 - 底部边界（掉出地图）
+        if self.rect.top > SCREEN_HEIGHT + 100:
+            # 掉出地图，造成大量伤害或直接死亡
+            self.take_damage(self.max_health)  # 直接死亡
         
         # 无敌时间更新
         if self.invincible:
